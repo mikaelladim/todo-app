@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>College Task Manager</title>
+    <!-- Bootstrap 5 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            padding-bottom: 50px;
+        }
+
+        .main-card {
+            border: none;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            background: white;
+        }
+
+        .card-header {
+            background: #4e73df !important; /* Ένα πιο βαθύ, μοντέρνο μπλε */
+            padding: 25px;
+            border: none;
+        }
+
+        .btn-add {
+            background-color: #1cc88a;
+            border: none;
+            color: white;
+            transition: all 0.3s;
+        }
+
+        .btn-add:hover {
+            background-color: #17a673;
+            transform: translateY(-2px);
+        }
+
+        .search-bar {
+            background: #f8f9fc;
+            border: 2px solid #eaecf4;
+            border-radius: 10px;
+        }
+
+        .table thead {
+            background-color: #f8f9fc;
+            color: #4e73df;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+        }
+
+        .task-row {
+            transition: all 0.2s;
+        }
+
+        .task-row:hover {
+            background-color: #f1f4ff !important;
+        }
+
+        .badge-urgent {
+            background-color: #e74a3b;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .strikethrough {
+            text-decoration: line-through;
+            color: #b7b9cc;
+        }
+
+        .priority-high { background-color: #e74a3b; }
+        .priority-normal { background-color: #4e73df; }
+        .priority-low { background-color: #36b9cc; }
+
+        .btn-logout {
+            border-radius: 20px;
+            font-size: 0.8rem;
+            padding: 5px 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container mt-5">
+    <div class="main-card">
+        <!-- Header -->
+        <div class="card-header text-white d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="mb-0 fw-bold">Student Planner</h2>
+                <small class="opacity-75">Organize your academic journey</small>
+            </div>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn btn-light btn-logout fw-bold text-primary shadow-sm">LOGOUT</button>
+            </form>
+        </div>
+
+        <div class="card-body p-4">
+            <!-- Φόρμα Προσθήκης -->
+            <form th:action="@{/saveTask}" method="POST" class="row g-3 mb-5 p-3 rounded" style="background: #f8f9fc;">
+                <div class="col-md-5">
+                    <label class="form-label text-muted small fw-bold">Task Title</label>
+                    <input type="text" name="title" class="form-control search-bar" placeholder="What is your next goal?" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label text-muted small fw-bold">Set Priority</label>
+                    <select name="priority" class="form-select search-bar">
+                        <option value="Normal">Normal</option>
+                        <option value="High">High Priority</option>
+                        <option value="Low">Low Priority</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label text-muted small fw-bold">Deadline</label>
+                    <input type="date" name="dueDate" class="form-control search-bar">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-add w-100 fw-bold py-2 shadow-sm">ADD TASK</button>
+                </div>
+            </form>
+
+            <!-- Μπάρα Αναζήτησης -->
+            <div class="row mb-4">
+                <div class="col-md-6 mx-auto">
+                    <form th:action="@{/}" method="get">
+                        <div class="input-group shadow-sm">
+                            <input type="text" name="keyword" class="form-control border-0" placeholder="Filter by title...">
+                            <button class="btn btn-primary" type="submit px-4">Search</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Πίνακας Tasks -->
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                    <tr>
+                        <th class="border-0">Task Name</th>
+                        <th class="border-0">Priority</th>
+                        <th class="border-0">Due Date</th>
+                        <th class="border-0 text-end">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="task : ${listTasks}" class="task-row">
+                        <td>
+                                <span th:classappend="${task.completed} ? 'strikethrough' : 'fw-bold text-dark'"
+                                      th:text="${task.title}"></span>
+                            <!-- Badge για κατεπείγον -->
+                            <span th:if="${task.dueDate != null and !task.completed and T(java.time.LocalDate).now().plusDays(1).isAfter(task.dueDate)}"
+                                  class="badge badge-urgent ms-2">URGENT!</span>
+                        </td>
+                        <td>
+                            <span th:if="${task.completed}" class="badge bg-light text-muted border">Completed</span>
+                            <span th:if="${!task.completed}" th:text="${task.priority}"
+                                  class="badge"
+                                  th:classappend="${task.priority == 'High' ? 'priority-high' : (task.priority == 'Low' ? 'priority-low' : 'priority-normal')}">
+                                </span>
+                        </td>
+                        <td class="text-muted" th:text="${task.dueDate}"></td>
+                        <td class="text-end">
+                            <a th:href="@{/completeTask/{id}(id=${task.id})}"
+                               class="btn btn-sm px-3 shadow-sm"
+                               th:classappend="${task.completed ? 'btn-light border text-muted' : 'btn-outline-success fw-bold'}"
+                               th:text="${task.completed ? 'Undo' : 'Done'}"></a>
+                            <a th:href="@{/deleteTask/{id}(id=${task.id})}"
+                               class="btn btn-sm btn-outline-danger border-0 ms-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
+                                    <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
+                                    <path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
+                                </svg>
+                            </a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div th:if="${#lists.isEmpty(listTasks)}" class="text-center py-5">
+                <img src="https://cdn-icons-png.flaticon.com/512/4076/4076549.png" width="80" class="opacity-25 mb-3">
+                <p class="text-muted">Your planner is empty. Ready to start your day?</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
